@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Award, ChevronRight, FileDown, MessageSquare, Terminal, X } from "lucide-react";
 import { api } from "../api";
 import { ApplyFlowModal } from "../components/ApplyFlowModal";
@@ -9,13 +9,13 @@ interface Props {
   onReloadApps: () => Promise<void>;
 }
 
-const COLUMNS: Array<{ key: KanbanStage; title: string; accent: string }> = [
-  { key: "needs_input", title: "Needs Input (Paused)", accent: "border-amber-500/50 text-amber-300" },
-  { key: "applied", title: "Applied", accent: "border-sky-500/50 text-sky-300" },
-  { key: "shortlisted_call", title: "Shortlisted / Got a Call", accent: "border-indigo-500/50 text-indigo-300" },
-  { key: "interview", title: "Interview", accent: "border-violet-500/50 text-violet-300" },
-  { key: "hr_negotiation", title: "HR Negotiation", accent: "border-pink-500/50 text-pink-300" },
-  { key: "got_the_job", title: "Got the Job", accent: "border-emerald-500/60 text-emerald-300" },
+const COLUMNS: Array<{ key: KanbanStage; title: string; badgeClass: string }> = [
+  { key: "needs_input", title: "Needs Input", badgeClass: "bg-orange-100 text-orange-800" },
+  { key: "applied", title: "Applied", badgeClass: "bg-blue-100 text-blue-800" },
+  { key: "shortlisted_call", title: "Shortlisted", badgeClass: "bg-blue-100 text-blue-800" },
+  { key: "interview", title: "Interview", badgeClass: "bg-slate-200 text-slate-800" },
+  { key: "hr_negotiation", title: "HR Negotiation", badgeClass: "bg-orange-100 text-orange-800" },
+  { key: "got_the_job", title: "Got the Job", badgeClass: "bg-green-100 text-green-800" },
 ];
 
 export function KanbanPage({ applications, onReloadApps }: Props) {
@@ -27,6 +27,14 @@ export function KanbanPage({ applications, onReloadApps }: Props) {
   const [hrContact, setHrContact] = useState("");
   const [offeredComp, setOfferedComp] = useState("");
   const [interviewDate, setInterviewDate] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && selectedApp) setSelectedApp(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedApp]);
 
   const openDetail = (app: Application) => {
     setSelectedApp(app);
@@ -70,25 +78,31 @@ export function KanbanPage({ applications, onReloadApps }: Props) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-white">Jira-Style Job Pipeline</h2>
-          <p className="text-xs text-slate-400">
-            Drag cards across stages or click into any ticket to track HR contacts, interview dates, offered packages, and Playwright recovery logs.
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <h2 className="text-[24px] font-bold text-slate-900">Application Pipeline</h2>
+          <p className="max-w-[68ch] text-[14px] text-slate-600">
+            Track every application from submission through recruiter calls, interviews, HR negotiation, and final offer.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-slate-300">
-          <span className="rounded-lg bg-slate-900 px-3 py-1.5">Total Active: {applications.length}</span>
-          <span className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-emerald-300">
+        <div className="flex items-center gap-3 text-[14px] font-medium">
+          <span className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-slate-800 shadow-subtle">
+            Total Active: {applications.length}
+          </span>
+          <span className="rounded-lg bg-green-100 px-4 py-2 text-green-800">
             Offers: {applications.filter((a) => a.stage === "got_the_job").length}
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 overflow-x-auto pb-4 md:grid-cols-2 xl:grid-cols-6">
-        {COLUMNS.map((col) => {
-          const items = applications.filter((a) => a.stage === col.key || (col.key === "needs_input" && a.stage === "auto_applying"));
+      <div className="grid grid-cols-4 gap-4 md:grid-cols-8 xl:grid-cols-12">
+        {COLUMNS.map((col, colIdx) => {
+          const items = applications.filter(
+            (a) => a.stage === col.key || (col.key === "needs_input" && a.stage === "auto_applying")
+          );
+          const nextCol = COLUMNS[colIdx + 1];
+
           return (
             <div
               key={col.key}
@@ -99,104 +113,122 @@ export function KanbanPage({ applications, onReloadApps }: Props) {
                   setDraggingId(null);
                 }
               }}
-              className="flex min-h-[420px] flex-col rounded-2xl border border-slate-800 bg-slate-900/60 p-3"
+              className="col-span-4 flex min-h-[420px] flex-col rounded-2xl border border-slate-200 bg-slate-100/70 p-4 md:col-span-4 xl:col-span-2"
             >
-              <div className={`mb-3 flex items-center justify-between border-b pb-2 text-xs font-bold uppercase tracking-wider ${col.accent}`}>
-                <span>{col.title}</span>
-                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-slate-200">{items.length}</span>
+              <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 className="text-[12px] font-bold uppercase tracking-wide text-slate-800">{col.title}</h3>
+                <span className={`rounded px-2 py-0.5 text-[12px] font-semibold ${col.badgeClass}`}>{items.length}</span>
               </div>
 
               <div className="space-y-3">
-                {items.map((app, idx) => {
-                  const nextCol = COLUMNS[COLUMNS.findIndex((c) => c.key === col.key) + 1];
-                  return (
-                    <div
-                      key={app.id}
-                      draggable
-                      onDragStart={() => setDraggingId(app.id)}
-                      className="cursor-grab rounded-xl border border-slate-800 bg-slate-950 p-3 shadow transition hover:border-slate-600"
-                    >
-                      <div className="flex items-center justify-between text-[11px] text-slate-400">
-                        <span className="font-mono">GMJ-{app.id}</span>
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-300">
-                          {app.job.overall_score.toFixed(0)}
-                        </span>
+                {items.map((app) => (
+                  <article
+                    key={app.id}
+                    draggable
+                    onDragStart={() => setDraggingId(app.id)}
+                    className="shadow-subtle cursor-grab rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-300"
+                  >
+                    <div className="flex items-center justify-between text-[12px] text-slate-600">
+                      <span className="font-mono font-medium">GMJ-{app.id}</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+                        {app.job.overall_score.toFixed(0)}
+                      </span>
+                    </div>
+
+                    <h4 className="mt-2 text-[16px] font-semibold leading-snug text-slate-900">{app.job.title}</h4>
+                    <p className="mt-1 text-[14px] text-slate-600">{app.job.company_name}</p>
+
+                    {app.offered_comp && (
+                      <div className="mt-2 inline-flex items-center gap-1 rounded bg-green-100 px-2 py-1 text-[12px] font-medium text-green-800">
+                        <Award className="h-4 w-4" /> {app.offered_comp}
                       </div>
-                      <h4 className="mt-1 text-sm font-semibold text-white">{app.job.title}</h4>
-                      <p className="text-xs text-slate-400">{app.job.company_name}</p>
-                      {app.offered_comp && (
-                        <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">
-                          <Award className="h-3 w-3" /> {app.offered_comp}
-                        </div>
-                      )}
+                    )}
 
-                      {col.key === "needs_input" && (
+                    {col.key === "needs_input" && (
+                      <button
+                        type="button"
+                        onClick={() => setInspectRunApp(app)}
+                        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-[14px] font-semibold text-white hover:bg-blue-700"
+                      >
+                        <AlertTriangle className="h-4 w-4" /> Resolve &amp; Resume
+                      </button>
+                    )}
+
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(app)}
+                        className="inline-flex min-h-[44px] items-center gap-1 px-2 text-[14px] font-medium text-slate-700 hover:text-slate-900"
+                      >
+                        <MessageSquare className="h-4 w-4" /> Details
+                      </button>
+
+                      <div className="flex items-center gap-1">
                         <button
+                          type="button"
                           onClick={() => setInspectRunApp(app)}
-                          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+                          aria-label={`View execution log for ${app.job.title}`}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         >
-                          <AlertTriangle className="h-3.5 w-3.5" /> Fix Pause & Resume
+                          <Terminal className="h-4 w-4" />
                         </button>
-                      )}
-
-                      <div className="mt-3 flex items-center justify-between gap-1 border-t border-slate-800 pt-2">
-                        <button
-                          onClick={() => openDetail(app)}
-                          className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" /> Details
-                        </button>
-                        <div className="flex items-center gap-1">
+                        {nextCol && col.key !== "needs_input" && (
                           <button
-                            onClick={() => setInspectRunApp(app)}
-                            title="Playwright Logs"
-                            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                            type="button"
+                            onClick={() => moveStage(app.id, nextCol.key)}
+                            aria-label={`Move ${app.job.title} to ${nextCol.title}`}
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-800 hover:bg-slate-50"
                           >
-                            <Terminal className="h-3.5 w-3.5" />
+                            Next <ChevronRight className="h-4 w-4" />
                           </button>
-                          {nextCol && col.key !== "needs_input" && (
-                            <button
-                              key={idx}
-                              onClick={() => moveStage(app.id, nextCol.key)}
-                              title={`Move to ${nextCol.title}`}
-                              className="inline-flex items-center gap-0.5 rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700"
-                            >
-                              Next <ChevronRight className="h-3 w-3" />
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </div>
-                  );
-                })}
+                  </article>
+                ))}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Jira Ticket Detail Modal */}
+      {/* Ticket Detail Modal */}
       {selectedApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ticket-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-6"
+        >
+          <div className="shadow-modal w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-8">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
-                <span className="font-mono text-xs text-slate-400">GMJ-{selectedApp.id}</span>
-                <h3 className="text-lg font-bold text-white">{selectedApp.job.title}</h3>
-                <p className="text-xs text-slate-400">{selectedApp.job.company_name}</p>
+                <span className="font-mono text-[12px] font-semibold text-slate-600">GMJ-{selectedApp.id}</span>
+                <h3 id="ticket-modal-title" className="text-[20px] font-bold text-slate-900">
+                  {selectedApp.job.title}
+                </h3>
+                <p className="text-[14px] text-slate-600">{selectedApp.job.company_name}</p>
               </div>
-              <button onClick={() => setSelectedApp(null)} className="text-slate-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setSelectedApp(null)}
+                aria-label="Close ticket details dialog"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Pipeline Stage</label>
+            <div className="mt-6 space-y-4">
+              <div className="space-y-1">
+                <label htmlFor="ticket-stage" className="block text-[14px] font-medium text-slate-800">
+                  Pipeline Stage
+                </label>
                 <select
+                  id="ticket-stage"
                   value={selectedApp.stage}
                   onChange={(e) => setSelectedApp({ ...selectedApp, stage: e.target.value as KanbanStage })}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[14px] text-slate-900"
                 >
                   {COLUMNS.map((c) => (
                     <option key={c.key} value={c.key}>
@@ -207,59 +239,72 @@ export function KanbanPage({ applications, onReloadApps }: Props) {
                   <option value="archived">Archived</option>
                 </select>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs text-slate-400">HR / Recruiter Contact</label>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label htmlFor="ticket-hr" className="block text-[14px] font-medium text-slate-800">
+                    HR / Recruiter Contact
+                  </label>
                   <input
+                    id="ticket-hr"
                     value={hrContact}
                     onChange={(e) => setHrContact(e.target.value)}
-                    placeholder="Name / email / phone"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[14px] text-slate-900"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs text-slate-400">Offered / Discussed Comp</label>
+                <div className="space-y-1">
+                  <label htmlFor="ticket-comp" className="block text-[14px] font-medium text-slate-800">
+                    Offered Compensation
+                  </label>
                   <input
+                    id="ticket-comp"
                     value={offeredComp}
                     onChange={(e) => setOfferedComp(e.target.value)}
-                    placeholder="e.g. $195k + Equity / 65 LPA"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[14px] text-slate-900"
                   />
                 </div>
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Interview Date / Round</label>
+
+              <div className="space-y-1">
+                <label htmlFor="ticket-interview" className="block text-[14px] font-medium text-slate-800">
+                  Interview Schedule
+                </label>
                 <input
+                  id="ticket-interview"
                   value={interviewDate}
                   onChange={(e) => setInterviewDate(e.target.value)}
-                  placeholder="e.g. Tech System Design — Dec 10, 4:00 PM"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[14px] text-slate-900"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Interview & Negotiation Notes</label>
+
+              <div className="space-y-1">
+                <label htmlFor="ticket-notes" className="block text-[14px] font-medium text-slate-800">
+                  Interview &amp; Negotiation Notes
+                </label>
                 <textarea
+                  id="ticket-notes"
                   rows={4}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Round feedback, questions asked, negotiation leverage..."
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-3 text-[14px] text-slate-900"
                 />
               </div>
-              <div className="flex items-center justify-between pt-2">
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <a
                   href={`/api/applications/${selectedApp.id}/tailored-pdf`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:underline"
+                  className="inline-flex min-h-[44px] items-center gap-2 text-[14px] font-medium text-blue-700 hover:underline"
                 >
                   <FileDown className="h-4 w-4" /> Download Tailored Resume PDF
                 </a>
                 <button
+                  type="button"
                   onClick={saveDetail}
-                  className="rounded-xl bg-emerald-500 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+                  className="inline-flex min-h-[44px] items-center rounded-xl bg-blue-600 px-6 py-2 text-[14px] font-semibold text-white hover:bg-blue-700"
                 >
-                  Save Ticket
+                  Save Changes
                 </button>
               </div>
             </div>
